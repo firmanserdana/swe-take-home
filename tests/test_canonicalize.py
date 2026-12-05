@@ -195,6 +195,104 @@ class TestCanonicalize(unittest.TestCase):
         report = CanonicalCausePipeline().run(cases)
         self.assertEqual(len(report.causes), 2)
 
+    def test_precautionary_same_part_swap_with_different_cause_does_not_merge(self) -> None:
+        cases = [
+            RawCase(
+                case_id="C-SYN-CONT-REAL",
+                equipment_family="Air Compressor CX",
+                equipment_type="CX-450",
+                created_at="2026-04-04T08:00:00Z",
+                language="en",
+                customer_description="Unit won't start",
+                technician_notes="Contactor coil open, replaced contactor.",
+                parts_replaced=("CONTACTOR-M1",),
+                resolution_text="Main contactor coil failure.",
+            ),
+            RawCase(
+                case_id="C-SYN-CONT-PREC",
+                equipment_family="Air Compressor CX",
+                equipment_type="CX-450",
+                created_at="2026-04-04T09:00:00Z",
+                language="en",
+                customer_description="Intermittent shutdown",
+                technician_notes="Loose power terminal block caused voltage drop; swapped contactor as precaution.",
+                parts_replaced=("CONTACTOR-M1",),
+                resolution_text="Loose power terminal block; swapped contactor as precaution.",
+            ),
+        ]
+        report = CanonicalCausePipeline().run(cases)
+        self.assertEqual(len(report.causes), 2)
+
+    def test_superseded_sku_with_same_cause_merges(self) -> None:
+        cases = [
+            RawCase(
+                case_id="C-SYN-VP-V1",
+                equipment_family="Air Compressor CX",
+                equipment_type="CX-450",
+                created_at="2026-04-04T10:00:00Z",
+                language="en",
+                customer_description="Overheating E-207",
+                technician_notes="Valve plate worn, replaced.",
+                parts_replaced=("VALVEPLATE-CX",),
+                resolution_text="Worn compressor head valve plate.",
+            ),
+            RawCase(
+                case_id="C-SYN-VP-V2",
+                equipment_family="Air Compressor CX",
+                equipment_type="CX-300",
+                created_at="2026-04-04T11:00:00Z",
+                language="en",
+                customer_description="High discharge temp E207",
+                technician_notes="Fitted revised valve plate SKU.",
+                parts_replaced=("VALVEPLATE-CX-V2",),
+                resolution_text="Worn compressor valve plate.",
+            ),
+        ]
+        report = CanonicalCausePipeline().run(cases)
+        self.assertEqual(len(report.causes), 1)
+        self.assertEqual(report.causes[0].case_ids, ("C-SYN-VP-V1", "C-SYN-VP-V2"))
+        self.assertIn("cross_type_shared", report.causes[0].audit_flags)
+
+    def test_zero_semantic_similarity_cannot_merge_on_part_alone(self) -> None:
+        class _ZeroEmbedder:
+            def embed(self, text: str) -> tuple[float, ...]:
+                return (0.0,) * 8
+
+        contactor_pair = [
+            c for c in self.sample_cases if c.case_id in ("C-48211", "C-48377")
+        ]
+        report = CanonicalCausePipeline(embedder=_ZeroEmbedder()).run(contactor_pair)
+        self.assertEqual(len(report.causes), 2)
+
+    def test_fallback_multilingual_cluster_prefers_english_cause_label(self) -> None:
+        cases = [
+            RawCase(
+                case_id="C-SYN-EN-CONT",
+                equipment_family="Air Compressor CX",
+                equipment_type="CX-450",
+                created_at="2026-04-04T12:00:00Z",
+                language="en",
+                customer_description="Dead control panel",
+                technician_notes="Replaced main contactor.",
+                parts_replaced=("CONTACTOR-M1",),
+                resolution_text="Replaced main contactor.",
+            ),
+            RawCase(
+                case_id="C-SYN-DE-CONT",
+                equipment_family="Air Compressor CX",
+                equipment_type="CX-450",
+                created_at="2026-04-04T13:00:00Z",
+                language="de",
+                customer_description="Keine Anzeige",
+                technician_notes="Hauptschuetz defekt.",
+                parts_replaced=("CONTACTOR-M1",),
+                resolution_text="Hauptschuetz getauscht.",
+            ),
+        ]
+        report = CanonicalCausePipeline().run(cases)
+        self.assertEqual(len(report.causes), 1)
+        self.assertEqual(report.causes[0].label, "Replaced main contactor")
+
 
 if __name__ == "__main__":
     unittest.main()

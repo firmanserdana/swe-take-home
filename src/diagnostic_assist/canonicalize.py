@@ -206,6 +206,12 @@ def compute_pair_similarity(
     return min(1.0, base + consumable_bonus)
 
 
+_ACTION_ENDING_RE = re.compile(
+    r"\b(?:replaced|getauscht|ersetzt|sostituit[ao]|remplace)\.?$",
+    re.IGNORECASE,
+)
+
+
 class CauseCanonicalizer:
     """Clusters confirmed extracted cases within each equipment family into canonical causes."""
 
@@ -225,9 +231,7 @@ class CauseCanonicalizer:
         if len(members) == 1:
             return (members[0].confirmed_cause_en or "Unspecified technical cause").strip()
 
-        best_score = -1.0
-        best_label = ""
-        for cand in members:
+        def _rank_key(cand: ExtractedCaseRecord) -> tuple[int, float, int, int, str]:
             cand_label = (cand.confirmed_cause_en or "").strip()
             vec_c = embeddings[cand.case_id]
             avg_sim = sum(
@@ -235,13 +239,18 @@ class CauseCanonicalizer:
                 for other in members
                 if other.case_id != cand.case_id
             ) / max(1, len(members) - 1)
-            # Prefer central phrasing; break ties by concise phrasing then case_id order.
-            if avg_sim > best_score + 1e-6 or (
-                abs(avg_sim - best_score) <= 1e-6 and len(cand_label) < len(best_label)
-            ):
-                best_score = avg_sim
-                best_label = cand_label
-        return best_label or "Unspecified technical cause"
+            is_english = 1 if cand.language.lower() == "en" else 0
+            is_cause_phrasing = 0 if _ACTION_ENDING_RE.search(cand_label) else 1
+            return (
+                is_english,
+                round(avg_sim, 6),
+                is_cause_phrasing,
+                -len(cand_label),
+                cand.case_id,
+            )
+
+        best = max(members, key=_rank_key)
+        return (best.confirmed_cause_en or "Unspecified technical cause").strip()
 
     def canonicalize(
         self,
@@ -278,7 +287,10 @@ class CauseCanonicalizer:
                     pair_sim[(rec_a.case_id, rec_b.case_id)] = sim
                     pair_sim[(rec_b.case_id, rec_a.case_id)] = sim
 
-            # Average-linkage agglomerative clustering within the equipment family.
+            # Prototype naive average-linkage clustering: O(N_f^3) merge loop over an
+            # O(N_f^2) pair dictionary. Fine for small batches / unit tests; production
+            # builds a sparse k-NN graph via pgvector HNSW and clusters with Leiden or
+            # fastcluster rather than materializing dense pairwise tables.
             clusters: list[list[ExtractedCaseRecord]] = [[rec] for rec in members]
             while len(clusters) > 1:
                 best_pair: tuple[int, int] | None = None

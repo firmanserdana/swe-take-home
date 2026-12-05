@@ -103,6 +103,33 @@ class TestTriage(unittest.TestCase):
         )
         self.assertEqual(self._triage(real_fix_with_negation), CaseType.TECHNICAL_CONFIRMED)
 
+    def test_incidental_pending_word_does_not_force_provisional(self) -> None:
+        confirmed_with_pending = RawCase(
+            case_id="C-SYN-PENDING-INCIDENTAL",
+            equipment_family="Air Compressor CX",
+            equipment_type="CX-450",
+            created_at="2026-04-02T14:00:00Z",
+            language="en",
+            customer_description="High discharge temp E-207",
+            technician_notes="Replaced worn valve plate; warranty credit pending manager review.",
+            parts_replaced=("VALVEPLATE-CX",),
+            resolution_text="Worn valve plate replaced.",
+        )
+        self.assertEqual(self._triage(confirmed_with_pending), CaseType.TECHNICAL_CONFIRMED)
+
+        provisional_pending_parts = RawCase(
+            case_id="C-SYN-PENDING-PARTS",
+            equipment_family="Air Compressor CX",
+            equipment_type="CX-450",
+            created_at="2026-04-02T15:00:00Z",
+            language="en",
+            customer_description="Unit won't start",
+            technician_notes="Pending parts from depot.",
+            parts_replaced=(),
+            resolution_text=None,
+        )
+        self.assertEqual(self._triage(provisional_pending_parts), CaseType.INCOMPLETE_PROVISIONAL)
+
 
 if __name__ == "__main__":
     unittest.main()

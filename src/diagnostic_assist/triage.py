@@ -27,7 +27,10 @@ _PROVISIONAL_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\b(?:ordered|order)\s+[a-z0-9\s-]*?(?:kit|part|valve|seal|bearing)\b", re.IGNORECASE),
     re.compile(r"\bto\s+rebook\b", re.IGNORECASE),
     re.compile(r"\bawaiting\s+parts?\b", re.IGNORECASE),
-    re.compile(r"\bpending\b", re.IGNORECASE),
+    re.compile(
+        r"\bpending\s+(?:parts?|repair|inspection|return\s+visit|rebook(?:ing)?|approval|diagnosis)\b",
+        re.IGNORECASE,
+    ),
     re.compile(r"\breturn\s+visit\s+required\b", re.IGNORECASE),
     re.compile(r"\bto\s+be\s+confirmed\b", re.IGNORECASE),
 )
@@ -73,6 +76,9 @@ def classify_case_type(
        explicitly prevents false-NFF on zero-part fixes like C-48712 'No leak.
        Blocked condensate drain line, cleared.').
     5. TECHNICAL_CONFIRMED.
+
+    Note: billing, unit-swap, and provisional rules are English-focused (while NFF covers
+    EN/DE/FR/IT); in production, multilingual triage is verified by Bedrock extraction.
     """
     cfg = config or PipelineConfig()
     res_text = norm.resolution_text_norm or ""

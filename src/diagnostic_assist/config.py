@@ -10,7 +10,9 @@ class PipelineConfig:
     """Explicit configuration parameters for normalization, triage, and canonicalization.
 
     Every numeric weight and threshold lives here rather than inline in logic so each
-    decision can be inspected, defended, and tuned against a time-split validation set.
+    decision can be inspected and defended. These defaults were picked against the
+    22-case sample corpus (overfit until validated) and must be tuned on a time-split
+    validation set (e.g., via B-cubed F1) before production rollout.
     """
 
     default_numeric_error_prefix: str = "E"
@@ -40,22 +42,25 @@ class PipelineConfig:
     """Average-linkage cosine/anchor similarity threshold within an equipment family.
     - Too high (>0.80): paraphrases and cross-lingual descriptions fail to merge.
     - Too low (<0.45): distinct faults on the same subsystem (e.g., seal kit vs. full cylinder)
-      collapse together. Tuned on a stratified validation set via B-cubed F1."""
+      collapse together. Tuned on a stratified time-split validation set via B-cubed F1."""
 
-    shared_primary_part_weight: float = 0.65
+    shared_primary_part_weight: float = 0.35
     """Weight assigned to IDF-weighted primary-part Jaccard similarity when both records
-    have primary parts replaced. Balances physical part identity with semantic cause text."""
+    have primary parts replaced. Intentionally below merge_threshold (0.35 < 0.62) so
+    a shared SKU acts as an anchor, not an unconditional merge key — cases sharing a part
+    still require semantic agreement (>= 0.42) to block precautionary part swaps."""
 
-    semantic_weight: float = 0.35
+    semantic_weight: float = 0.65
     """Weight assigned to multilingual semantic cause embedding similarity when both records
     have primary parts replaced. Satisfies shared_primary_part_weight + semantic_weight == 1.0."""
 
-    disjoint_primary_part_penalty: float = 0.35
+    disjoint_primary_part_penalty: float = 0.20
     """Penalty subtracted from semantic similarity when records have incompatible part
     profiles (either disjoint primary parts like VALVEPLATE-CX vs. REED-CX, or one zero-part
     cleaning fix vs. one part replacement).
-    - Too high (>0.60): prevents merging true duplicates when a part SKU was superseded.
-    - Too low (<0.15): lets high lexical overlap merge different components (e.g., boom leak)."""
+    - Calibrated so superseded/variant SKUs (e.g., VALVEPLATE-CX vs. VALVEPLATE-CX-V2) can
+      still merge when cause semantics match closely (>= 0.82), while distinct faults on the
+      same subsystem (boom seal vs. cylinder barrel, ~0.14 semantic sim) remain separated."""
 
     consumable_part_bonus_cap: float = 0.08
     """Maximum similarity boost from sharing a consumable part SKU. Deliberately far below

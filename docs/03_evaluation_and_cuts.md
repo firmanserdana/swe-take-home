@@ -31,7 +31,7 @@ Every model change must beat three simple baselines:
 | **Online Field KPIs (Shadow -> A/B)** | **First-Time Fix (FTF) rate**, 14-day repeat-visit rate, dispatcher handle time, and technician close-out override rate. | Run 2-week silent shadow mode first to verify `< 3 s` p95 latency and zero UI friction. |
 
 ### 4. Stop-and-Rethink Criteria
-Halt rollout and redesign if any of these triggers occur:
+Halt rollout and redesign if any of these starting operational gates fail *(initial heuristics — Landis–Koch substantial agreement for $\kappa$, 8-point reliability band for ECE — to calibrate against field-ops truck-roll economics on the golden set)*:
 - **Extraction $\kappa < 0.75$** on `confirmed_cause_en` or `case_type` (garbage labels invalidate every number downstream).
 - **Macro Top-3 accuracy fails to beat BM25-only baseline by $\ge +5$ percentage points** or performs worse than `equipment_type` majority on sparse types.
 - **Calibration ECE $> 0.08$** after temperature scaling (dispatchers quickly lose trust in noisy overconfident percentages).
