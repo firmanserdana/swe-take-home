@@ -20,7 +20,7 @@ I chose to build **turning unlabelled historical closed cases into canonical roo
 
 ## What Actually Drives the Prototype Clusters (and Known Limits)
 
-Be transparent about what the offline stubs do on [sample_cases.json](sample_cases.json):
+To be explicit about what the offline stubs do on [sample_cases.json](sample_cases.json):
 - **Stubs vs. real NLP:** In this offline prototype, `StubBedrockExtractor` supplies normalized English cause phrasings for the 22 sample IDs, and `StubMultilingualEmbedder` hashes domain concepts plus word/character n-grams. Switching both off splits the DE/IT pairs (`C-48377`, `C-49266`, `C-49480`) into singletons, confirming that cross-lingual clustering in production genuinely depends on Bedrock extraction and dense multilingual embeddings.
 - **How parts and semantics interact:** Using `shared_primary_part_weight = 0.35`, `semantic_weight = 0.65`, `disjoint_primary_part_penalty = 0.20`, and `merge_threshold = 0.62`, a shared primary part SKU acts as an anchor rather than an unconditional merge key (`0.35 < 0.62`). Same-part pairs still require semantic agreement (`>= 0.42`) — blocking precautionary swaps when technician notes name another fault — while superseded SKUs (`VALVEPLATE-CX` vs. `VALVEPLATE-CX-V2`) can still merge when cause semantics match closely (`>= 0.82`).
 - **Remaining limits:** A vague precautionary-swap note (e.g., `"replaced contactor"` with no underlying root cause recorded) will still fool text-only clustering until technician close-out confirmations replace free-text labels. Likewise, the similarity weights in [config.py](src/diagnostic_assist/config.py) were picked against the 22-case sample and must be re-tuned on a time-split validation set using B-cubed F1.

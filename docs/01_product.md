@@ -52,7 +52,7 @@ Case `C-48590` from [sample_cases.json](../sample_cases.json) illustrates how fo
 
 ### Step 1 — Initial Intake (`< 3 s`)
 - **Dispatcher selects** `Air Compressor CX` / `CX-450` and types the exact call shorthand from `C-48590`: **`"no crank, dead panel"`**.
-- **Normalizer** maps shorthand/terms to intake vectors (`no crank`, `dead control panel`) and retrieves similar `Air Compressor CX` cases (`< 300 ms`).
+- **Fast path (`< 300 ms`)** normalizes the input and uses the multilingual intake embedding + hybrid lookup to retrieve similar `Air Compressor CX` cases (matching `"no crank, dead panel"` to `C-48211` / `C-48377` / `C-49040` / `C-48590`).
 - **System displays:**
   - `Main contactor coil failure` (`CONTACTOR-M1`) — **41%**
   - `Failed starter battery` (`BATT-95AH`) — **26%**
