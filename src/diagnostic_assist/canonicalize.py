@@ -202,7 +202,7 @@ def compute_pair_similarity(
         base = sem
 
     consumable_jaccard = _weighted_jaccard(a.consumable_parts, b.consumable_parts, part_idf)
-    consumable_bonus = min(config.consumable_part_bonus_cap, 0.08 * consumable_jaccard)
+    consumable_bonus = config.consumable_part_bonus_cap * consumable_jaccard
     return min(1.0, base + consumable_bonus)
 
 

@@ -42,7 +42,7 @@ class PipelineConfig:
     """Average-linkage cosine/anchor similarity threshold within an equipment family.
     - Too high (>0.80): paraphrases and cross-lingual descriptions fail to merge.
     - Too low (<0.45): distinct faults on the same subsystem (e.g., seal kit vs. full cylinder)
-      collapse together. Tuned on a stratified time-split validation set via B-cubed F1."""
+      collapse together. To be tuned on a stratified time-split validation set via B-cubed F1."""
 
     shared_primary_part_weight: float = 0.35
     """Weight assigned to IDF-weighted primary-part Jaccard similarity when both records
@@ -58,7 +58,7 @@ class PipelineConfig:
     """Penalty subtracted from semantic similarity when records have incompatible part
     profiles (either disjoint primary parts like VALVEPLATE-CX vs. REED-CX, or one zero-part
     cleaning fix vs. one part replacement).
-    - Calibrated so superseded/variant SKUs (e.g., VALVEPLATE-CX vs. VALVEPLATE-CX-V2) can
+    - Chosen so superseded/variant SKUs (e.g., VALVEPLATE-CX vs. VALVEPLATE-CX-V2) can
       still merge when cause semantics match closely (>= 0.82), while distinct faults on the
       same subsystem (boom seal vs. cylinder barrel, ~0.14 semantic sim) remain separated."""
 
